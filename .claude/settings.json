@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "mysql": {
+      "command": "npx",
+      "args": ["-y", "@benborla29/mcp-server-mysql"],
+      "env": {
+        "MYSQL_HOST": "gingembre.o2switch.net",
+        "MYSQL_USER": "sc1nato3753_claude",
+        "MYSQL_PASS": "Claudecode01@",
+        "MYSQL_DB": "sc1nato3753_Claudecode"
+      }
+    }
+  }
+}
