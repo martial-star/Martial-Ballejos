@@ -1,0 +1,65 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --bg: 250 250 251;
+    --surface: 255 255 255;
+    --elevated: 255 255 255;
+    --border: 230 232 236;
+    --text: 16 18 22;
+    --muted: 96 102 110;
+    --subtle: 144 150 158;
+    --accent: 99 102 241;
+    --accent-fg: 255 255 255;
+    --success: 16 162 96;
+    --warning: 217 145 16;
+    --danger: 220 50 60;
+
+    --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Apple Color Emoji", "Segoe UI Emoji";
+    --font-display: var(--font-sans);
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
+
+  .dark {
+    --bg: 9 10 13;
+    --surface: 15 17 21;
+    --elevated: 22 24 30;
+    --border: 36 39 47;
+    --text: 235 237 241;
+    --muted: 154 160 170;
+    --subtle: 110 115 125;
+    --accent: 129 140 248;
+    --accent-fg: 12 12 18;
+  }
+
+  html, body {
+    background-color: rgb(var(--bg));
+    color: rgb(var(--text));
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-feature-settings: "ss01", "cv11";
+  }
+
+  ::selection {
+    background-color: rgb(var(--accent) / 0.25);
+  }
+}
+
+@layer components {
+  .grid-bg {
+    background-image:
+      linear-gradient(to right, rgb(var(--border) / 0.6) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(var(--border) / 0.6) 1px, transparent 1px);
+    background-size: 32px 32px;
+    mask-image: radial-gradient(ellipse at top, black 30%, transparent 75%);
+  }
+  .glass {
+    background-color: rgb(var(--surface) / 0.7);
+    backdrop-filter: saturate(180%) blur(12px);
+    border: 1px solid rgb(var(--border));
+  }
+  .text-balance { text-wrap: balance; }
+}
