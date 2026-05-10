@@ -1,0 +1,545 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Atlas — Manufacturing cost simulator</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          bg:       "rgb(var(--bg) / <alpha-value>)",
+          surface:  "rgb(var(--surface) / <alpha-value>)",
+          elevated: "rgb(var(--elevated) / <alpha-value>)",
+          border:   "rgb(var(--border) / <alpha-value>)",
+          text:     "rgb(var(--text) / <alpha-value>)",
+          muted:    "rgb(var(--muted) / <alpha-value>)",
+          subtle:   "rgb(var(--subtle) / <alpha-value>)",
+          accent:   "rgb(var(--accent) / <alpha-value>)",
+          'accent-fg':"rgb(var(--accent-fg) / <alpha-value>)",
+          success:  "rgb(var(--success) / <alpha-value>)",
+          warning:  "rgb(var(--warning) / <alpha-value>)",
+          danger:   "rgb(var(--danger) / <alpha-value>)",
+        },
+        borderRadius: { lg: "12px", xl: "16px", "2xl": "20px" },
+      },
+    },
+  };
+</script>
+<style>
+  :root {
+    --bg: 250 250 251;
+    --surface: 255 255 255;
+    --elevated: 246 247 249;
+    --border: 230 232 236;
+    --text: 16 18 22;
+    --muted: 96 102 110;
+    --subtle: 144 150 158;
+    --accent: 99 102 241;
+    --accent-fg: 255 255 255;
+    --success: 16 162 96;
+    --warning: 217 145 16;
+    --danger: 220 50 60;
+  }
+  html.dark {
+    --bg: 9 10 13;
+    --surface: 15 17 21;
+    --elevated: 22 24 30;
+    --border: 36 39 47;
+    --text: 235 237 241;
+    --muted: 154 160 170;
+    --subtle: 110 115 125;
+    --accent: 129 140 248;
+    --accent-fg: 12 12 18;
+  }
+  body {
+    background: rgb(var(--bg));
+    color: rgb(var(--text));
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: "ss01", "cv11";
+  }
+  .grid-bg {
+    background-image:
+      linear-gradient(to right, rgb(var(--border) / 0.6) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(var(--border) / 0.6) 1px, transparent 1px);
+    background-size: 32px 32px;
+    -webkit-mask-image: radial-gradient(ellipse at top, black 30%, transparent 75%);
+            mask-image: radial-gradient(ellipse at top, black 30%, transparent 75%);
+  }
+  .glow { box-shadow: 0 0 0 1px rgb(var(--accent) / 0.3), 0 8px 24px -8px rgb(var(--accent) / 0.4); }
+  .tabular { font-variant-numeric: tabular-nums; }
+  .fade-in { animation: fade .25s ease-out; }
+  @keyframes fade { from { opacity: 0; transform: translateY(4px) } to { opacity: 1 } }
+  input[type=number]::-webkit-outer-spin-button, input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  input[type=number] { -moz-appearance: textfield; }
+</style>
+</head>
+<body class="min-h-screen">
+
+<!-- ─────────────── top bar ─────────────── -->
+<header class="sticky top-0 z-30 border-b border-border bg-bg/70 backdrop-blur">
+  <div class="max-w-[1280px] mx-auto px-6 h-14 flex items-center justify-between">
+    <div class="flex items-center gap-2 font-semibold tracking-tight">
+      <span class="grid h-7 w-7 place-items-center rounded-lg bg-accent text-accent-fg glow">
+        <svg viewBox="0 0 24 24" fill="none" class="h-4 w-4">
+          <path d="M4 18l5-12 3 7 3-5 5 10" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </span>
+      Atlas
+      <span class="ml-2 text-[11px] uppercase tracking-wider text-subtle font-mono">MVP demo</span>
+    </div>
+    <nav class="hidden md:flex items-center gap-6 text-sm text-muted">
+      <a href="#sim" class="hover:text-text">Simulator</a>
+      <a href="#compare" class="hover:text-text">Countries</a>
+      <a href="#pricing" class="hover:text-text">Pricing</a>
+    </nav>
+    <div class="flex items-center gap-2">
+      <button id="theme-toggle" class="h-9 px-3 text-xs rounded-lg border border-border hover:bg-elevated">Theme</button>
+      <a href="#sim" class="h-9 px-4 text-sm rounded-lg bg-accent text-accent-fg font-medium grid place-items-center hover:opacity-90">Try it</a>
+    </div>
+  </div>
+</header>
+
+<!-- ─────────────── hero ─────────────── -->
+<section class="relative overflow-hidden">
+  <div class="absolute inset-0 grid-bg opacity-60 pointer-events-none"></div>
+  <div class="max-w-[1280px] mx-auto px-6 pt-16 pb-12 relative">
+    <div class="inline-flex items-center gap-2 rounded-full border border-border bg-surface/70 px-3 py-1 text-xs text-muted backdrop-blur">
+      <span class="h-1.5 w-1.5 rounded-full bg-success"></span>
+      6 launch countries · live calc on this page
+    </div>
+    <h1 class="mt-5 text-4xl md:text-6xl font-semibold tracking-tight max-w-3xl">
+      Decide where to make it. <span class="text-muted">Before you talk to a single supplier.</span>
+    </h1>
+    <p class="mt-5 text-lg text-muted max-w-2xl">
+      Atlas compares manufacturing cost, lead time and landed margin across China, Portugal, Morocco, Turkey, India and Tunisia — in 30 seconds.
+    </p>
+  </div>
+</section>
+
+<!-- ─────────────── simulator ─────────────── -->
+<section id="sim" class="max-w-[1280px] mx-auto px-6 pb-12">
+  <div class="grid lg:grid-cols-12 gap-6">
+    <!-- form -->
+    <aside class="lg:col-span-4">
+      <div class="rounded-2xl border border-border bg-surface p-5 space-y-4 fade-in">
+        <div class="flex items-center justify-between">
+          <h2 class="font-semibold tracking-tight">New simulation</h2>
+          <span class="text-xs text-subtle">v1 demo</span>
+        </div>
+
+        <div class="space-y-1.5">
+          <label class="text-xs font-medium uppercase tracking-wide text-muted">Category</label>
+          <select id="f-category" class="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm focus:outline-none focus:ring-2 focus:ring-accent/40"></select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div class="space-y-1.5">
+            <label class="text-xs font-medium uppercase tracking-wide text-muted">Weight (g)</label>
+            <input id="f-weight" type="number" min="50" max="5000" step="10" class="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm focus:outline-none focus:ring-2 focus:ring-accent/40" />
+          </div>
+          <div class="space-y-1.5">
+            <label class="text-xs font-medium uppercase tracking-wide text-muted">FOB target ($)</label>
+            <input id="f-fob" type="number" min="1" step="0.5" class="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm focus:outline-none focus:ring-2 focus:ring-accent/40" />
+          </div>
+          <div class="space-y-1.5">
+            <label class="text-xs font-medium uppercase tracking-wide text-muted">Quantity</label>
+            <input id="f-qty" type="number" min="1" step="50" class="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm focus:outline-none focus:ring-2 focus:ring-accent/40" />
+          </div>
+          <div class="space-y-1.5">
+            <label class="text-xs font-medium uppercase tracking-wide text-muted">Retail markup</label>
+            <input id="f-markup" type="number" min="1" max="10" step="0.1" class="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm focus:outline-none focus:ring-2 focus:ring-accent/40" />
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <label class="text-xs font-medium uppercase tracking-wide text-muted">Destination</label>
+          <select id="f-dest" class="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm focus:outline-none focus:ring-2 focus:ring-accent/40">
+            <option value="FR">France</option>
+            <option value="DE">Germany</option>
+            <option value="IT">Italy</option>
+            <option value="ES">Spain</option>
+            <option value="NL">Netherlands</option>
+            <option value="GB">United Kingdom</option>
+            <option value="US">United States</option>
+          </select>
+        </div>
+
+        <div class="space-y-1.5">
+          <label class="text-xs font-medium uppercase tracking-wide text-muted">Countries to compare</label>
+          <div id="f-countries" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <button id="btn-ai" class="w-full h-10 rounded-lg border border-border bg-surface text-sm font-medium hover:bg-elevated">
+          ✨ Get AI recommendation
+        </button>
+      </div>
+
+      <div class="mt-4 rounded-2xl border border-border bg-surface p-4 text-xs text-muted">
+        Numbers are directional, refreshed monthly. Retail = landed × markup. Wholesale ≈ retail / 2.2.
+      </div>
+    </aside>
+
+    <!-- results -->
+    <div class="lg:col-span-8 space-y-4">
+      <div id="kpis" class="grid grid-cols-2 md:grid-cols-4 gap-3"></div>
+      <div id="ai-card" class="hidden rounded-2xl border border-accent/40 bg-accent/5 p-5 fade-in">
+        <div class="flex items-center gap-2 text-sm font-medium">✨ AI sourcing copilot</div>
+        <p id="ai-summary" class="mt-2 text-sm text-muted"></p>
+        <ul id="ai-picks" class="mt-3 space-y-2 text-sm"></ul>
+      </div>
+      <div id="results-table" class="overflow-auto rounded-2xl border border-border bg-surface"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ─────────────── countries reference ─────────────── -->
+<section id="compare" class="max-w-[1280px] mx-auto px-6 py-16">
+  <div class="mb-6 flex items-end justify-between">
+    <div>
+      <h2 class="text-2xl font-semibold tracking-tight">Country reference</h2>
+      <p class="text-muted mt-1 text-sm">Average MOQ, lead time, customs and pricing index for the 6 launch countries.</p>
+    </div>
+  </div>
+  <div id="ref-table" class="overflow-auto rounded-2xl border border-border bg-surface"></div>
+</section>
+
+<!-- ─────────────── pricing ─────────────── -->
+<section id="pricing" class="max-w-[1280px] mx-auto px-6 pb-16">
+  <h2 class="text-2xl font-semibold tracking-tight mb-6">Pricing</h2>
+  <div id="pricing-grid" class="grid md:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+</section>
+
+<footer class="border-t border-border">
+  <div class="max-w-[1280px] mx-auto px-6 py-8 text-sm text-muted flex flex-col md:flex-row gap-3 items-start md:items-center justify-between">
+    <div>Atlas — fashion sourcing intelligence. MVP demo, single-file build.</div>
+    <div class="text-xs text-subtle">All calculations run locally in your browser.</div>
+  </div>
+</footer>
+
+<script>
+/* ─────────────── data ─────────────── */
+const COUNTRIES = {
+  CN: { code:"CN", name:"China",    region:"Asia",          avg_moq:500, prod:40, ship_eu:28, ship_us:30, duty_eu:0.12, duty_us:0.165, vat_eu:0.20, idx:1.00, notes:"Largest capacity, lowest unit cost, longer logistics." },
+  PT: { code:"PT", name:"Portugal", region:"Europe",        avg_moq:150, prod:35, ship_eu:3,  ship_us:12, duty_eu:0.00, duty_us:0.165, vat_eu:0.23, idx:1.55, notes:"Premium quality, short EU lead time, no EU duty." },
+  MA: { code:"MA", name:"Morocco",  region:"Africa",        avg_moq:300, prod:30, ship_eu:5,  ship_us:18, duty_eu:0.00, duty_us:0.165, vat_eu:0.20, idx:1.20, notes:"Fast EU access via FTA, strong on knit and denim." },
+  TR: { code:"TR", name:"Turkey",   region:"Europe / Asia", avg_moq:300, prod:28, ship_eu:6,  ship_us:16, duty_eu:0.00, duty_us:0.165, vat_eu:0.20, idx:1.30, notes:"Strong vertical mills, fast turnaround." },
+  IN: { code:"IN", name:"India",    region:"Asia",          avg_moq:500, prod:45, ship_eu:22, ship_us:28, duty_eu:0.12, duty_us:0.165, vat_eu:0.20, idx:0.95, notes:"Cotton specialist, competitive on woven and printed." },
+  TN: { code:"TN", name:"Tunisia",  region:"Africa",        avg_moq:200, prod:32, ship_eu:5,  ship_us:20, duty_eu:0.00, duty_us:0.165, vat_eu:0.20, idx:1.15, notes:"EU-FTA, premium denim and tailored." },
+};
+const COUNTRY_CODES = Object.keys(COUNTRIES);
+
+const CATEGORIES = [
+  { slug:"t-shirt",  name:"T-shirt",  weight:180, fob:4.5 },
+  { slug:"hoodie",   name:"Hoodie",   weight:550, fob:14 },
+  { slug:"jeans",    name:"Jeans",    weight:650, fob:18 },
+  { slug:"jacket",   name:"Jacket",   weight:900, fob:32 },
+  { slug:"shirt",    name:"Shirt",    weight:250, fob:9 },
+  { slug:"dress",    name:"Dress",    weight:350, fob:12 },
+  { slug:"shorts",   name:"Shorts",   weight:280, fob:8 },
+  { slug:"knitwear", name:"Knitwear", weight:480, fob:17 },
+];
+const CAT_BY_SLUG = Object.fromEntries(CATEGORIES.map(c => [c.slug, c]));
+
+const SEA = { CN:1.6, IN:1.5, TR:1.0, MA:0.9, PT:0.7, TN:0.9 };
+const AIR = { CN:5.5, IN:5.0, TR:3.5, MA:3.2, PT:2.6, TN:3.0 };
+
+const EU = new Set(["FR","DE","IT","ES","PT","NL","BE","SE","DK","FI","IE","AT","PL","CZ","HU","RO","GR","LU","SK","SI","HR","BG","EE","LV","LT","MT","CY"]);
+function regionOf(d){ if(d==="US") return "US"; if(EU.has(d)) return "EU"; return "OTHER"; }
+
+/* ─────────────── calc engine ─────────────── */
+function shippingUnit(c, weight_g, dest) {
+  const region = regionOf(dest);
+  const sea = SEA[c.code] ?? 1.2;
+  const air = AIR[c.code] ?? 4.0;
+  const blended = region === "US" ? sea*0.7 + air*0.3 : sea*0.85 + air*0.15;
+  const kg = weight_g / 1000;
+  return Math.max(0.4, blended * kg);
+}
+function shipLeadDays(c, dest) { return regionOf(dest)==="US" ? c.ship_us : c.ship_eu; }
+
+function landed({ country, fob, ship, dest }) {
+  const region = regionOf(dest);
+  const dutyRate = region === "US" ? country.duty_us : country.duty_eu;
+  const dutiable = fob + ship;
+  const duty = dutiable * dutyRate;
+  const vatRate = region === "EU" ? country.vat_eu : 0;
+  const vat = (dutiable + duty) * vatRate;
+  return { fob:r2(fob), ship:r2(ship), duty:r2(duty), vat:r2(vat), landed:r2(fob+ship+duty+vat) };
+}
+
+function margins(landed, markup) {
+  const retail = landed * markup;
+  const wholesale = retail / 2.2;
+  const dtc = retail > 0 ? (retail - landed) / retail : 0;
+  const ws  = wholesale > 0 ? (wholesale - landed) / wholesale : 0;
+  return { retail:r2(retail), dtc:clamp01(dtc), wholesale:clamp01(ws) };
+}
+
+function score(r, allLanded, allLead) {
+  const minL = Math.min(...allLanded), maxL = Math.max(...allLanded);
+  const minLD = Math.min(...allLead),  maxLD = Math.max(...allLead);
+  const cost = invNorm(r.landed, minL, maxL);
+  const lead = invNorm(r.totalLead, minLD, maxLD);
+  const margin = clamp01(r.dtc);
+  const moqPenalty = r.moqOk ? 0 : 0.15;
+  return Math.max(0, Math.min(1, round3(0.45*cost + 0.30*lead + 0.25*margin - moqPenalty)));
+}
+
+function runSim(input) {
+  const codes = (input.countries && input.countries.length) ? input.countries : COUNTRY_CODES;
+  const partial = codes.map(code => {
+    const c = COUNTRIES[code];
+    const fob = r2(input.fob * c.idx);
+    const ship = r2(shippingUnit(c, input.weight, input.dest));
+    const L = landed({ country:c, fob, ship, dest:input.dest });
+    const M = margins(L.landed, input.markup);
+    const sd = shipLeadDays(c, input.dest);
+    return {
+      code:c.code, name:c.name,
+      fob:L.fob, ship:L.ship, duty:L.duty, vat:L.vat, landed:L.landed,
+      retail:M.retail, dtc:M.dtc, wholesale:M.wholesale,
+      prodLead:c.prod, shipLead:sd, totalLead:c.prod+sd,
+      moq:c.avg_moq, moqOk:input.qty >= c.avg_moq,
+      notes:c.notes,
+    };
+  });
+  const allL = partial.map(p=>p.landed);
+  const allLD = partial.map(p=>p.totalLead);
+  const out = partial.map(p => ({...p, score:score(p, allL, allLD)})).sort((a,b)=>b.score-a.score);
+  return { results: out, recommended: out[0]?.code ?? null, inputs: input };
+}
+
+/* ─────────────── format ─────────────── */
+const usd = n => new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",minimumFractionDigits:2,maximumFractionDigits:2}).format(n);
+const pct = n => new Intl.NumberFormat("en-US",{style:"percent",maximumFractionDigits:0}).format(n);
+function r2(n){ return Math.round(n*100)/100; }
+function round3(n){ return Math.round(n*1000)/1000; }
+function clamp01(n){ return Math.max(-1, Math.min(1, n)); }
+function invNorm(v, min, max){ if(max===min) return 1; return Math.max(0, Math.min(1, 1-(v-min)/(max-min))); }
+
+/* ─────────────── state & DOM ─────────────── */
+const state = {
+  category: "hoodie", weight: 550, fob: 14, qty: 500,
+  dest: "FR", markup: 3.5,
+  countries: [...COUNTRY_CODES],
+  ai: null,
+};
+
+function init() {
+  // categories
+  const sel = document.getElementById("f-category");
+  CATEGORIES.forEach(c => {
+    const o = document.createElement("option");
+    o.value = c.slug; o.textContent = c.name; sel.appendChild(o);
+  });
+  sel.value = state.category;
+  document.getElementById("f-weight").value = state.weight;
+  document.getElementById("f-fob").value = state.fob;
+  document.getElementById("f-qty").value = state.qty;
+  document.getElementById("f-markup").value = state.markup;
+  document.getElementById("f-dest").value = state.dest;
+
+  // chips
+  const chips = document.getElementById("f-countries");
+  COUNTRY_CODES.forEach(code => {
+    const b = document.createElement("button");
+    b.type = "button"; b.dataset.code = code;
+    b.textContent = COUNTRIES[code].name;
+    b.className = "px-2.5 py-1 rounded-full border text-xs transition";
+    b.addEventListener("click", () => toggleCountry(code));
+    chips.appendChild(b);
+  });
+  paintChips();
+
+  // listeners
+  sel.addEventListener("change", e => {
+    state.category = e.target.value;
+    const cat = CAT_BY_SLUG[state.category];
+    state.weight = cat.weight; state.fob = cat.fob;
+    document.getElementById("f-weight").value = state.weight;
+    document.getElementById("f-fob").value = state.fob;
+    render();
+  });
+  document.getElementById("f-weight").addEventListener("input", e => { state.weight = +e.target.value || 0; render(); });
+  document.getElementById("f-fob").addEventListener("input",    e => { state.fob = +e.target.value || 0; render(); });
+  document.getElementById("f-qty").addEventListener("input",    e => { state.qty = +e.target.value || 0; render(); });
+  document.getElementById("f-markup").addEventListener("input", e => { state.markup = +e.target.value || 0; render(); });
+  document.getElementById("f-dest").addEventListener("change",  e => { state.dest = e.target.value; render(); });
+  document.getElementById("btn-ai").addEventListener("click", aiRecommend);
+  document.getElementById("theme-toggle").addEventListener("click", toggleTheme);
+
+  renderReference();
+  renderPricing();
+  render();
+}
+
+function toggleCountry(code) {
+  const i = state.countries.indexOf(code);
+  if (i >= 0) state.countries.splice(i,1); else state.countries.push(code);
+  if (state.countries.length === 0) state.countries.push(code); // never empty
+  paintChips(); render();
+}
+function paintChips() {
+  document.querySelectorAll("#f-countries button").forEach(b => {
+    const on = state.countries.includes(b.dataset.code);
+    b.className = "px-2.5 py-1 rounded-full border text-xs transition " + (on
+      ? "bg-accent text-accent-fg border-accent"
+      : "bg-surface text-muted border-border hover:text-text");
+  });
+}
+
+function render() {
+  const sim = runSim({
+    category: state.category, weight: state.weight, fob: state.fob,
+    qty: state.qty, dest: state.dest, markup: state.markup,
+    countries: state.countries,
+  });
+  renderKPIs(sim);
+  renderResults(sim);
+}
+
+function renderKPIs(sim) {
+  const top = sim.results[0];
+  const tiles = [
+    { l: "Top country", v: top ? top.name : "—",        s: top ? "score "+Math.round(top.score*100) : "" },
+    { l: "Best landed", v: top ? usd(top.landed) : "—", s: top ? top.code : "" },
+    { l: "DTC margin",  v: top ? pct(top.dtc) : "—",    s: "@ " + state.markup + "× retail" },
+    { l: "Lead time",   v: top ? top.totalLead+"d" : "—", s: "prod + ship" },
+  ];
+  document.getElementById("kpis").innerHTML = tiles.map(t => `
+    <div class="rounded-2xl border border-border bg-surface p-4">
+      <div class="text-xs text-muted">${t.l}</div>
+      <div class="mt-1.5 text-xl font-semibold tracking-tight">${t.v}</div>
+      <div class="text-xs text-subtle mt-0.5">${t.s}</div>
+    </div>`).join("");
+}
+
+function renderResults(sim) {
+  const cols = [
+    ["Country","country"],["FOB","fob"],["Ship","ship"],["Duty","duty"],["VAT","vat"],
+    ["Landed","landed"],["Retail","retail"],["DTC","dtc"],["Wholesale","ws"],["Lead","lead"],["Score","score"],
+  ];
+  const rec = sim.recommended;
+  const head = `<thead><tr class="border-b border-border bg-elevated/40 text-left text-xs uppercase tracking-wide text-muted">
+    ${cols.map(c => `<th class="px-3 py-2.5 font-medium whitespace-nowrap">${c[0]}</th>`).join("")}
+  </tr></thead>`;
+  const body = sim.results.map(r => `
+    <tr class="border-b last:border-0 border-border hover:bg-elevated/40">
+      <td class="px-3 py-3">
+        <div class="flex items-center gap-2">
+          <span class="font-mono text-xs text-subtle">${r.code}</span>
+          <span class="font-medium">${r.name}</span>
+          ${r.code === rec ? '<span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs bg-accent/10 text-accent border border-accent/20">Recommended</span>' : ""}
+          ${!r.moqOk ? `<span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs bg-warning/10 text-warning border border-warning/20">MOQ ${r.moq}</span>` : ""}
+        </div>
+      </td>
+      <td class="px-3 py-3 tabular">${usd(r.fob)}</td>
+      <td class="px-3 py-3 tabular">${usd(r.ship)}</td>
+      <td class="px-3 py-3 tabular">${usd(r.duty)}</td>
+      <td class="px-3 py-3 tabular">${usd(r.vat)}</td>
+      <td class="px-3 py-3 tabular font-medium">${usd(r.landed)}</td>
+      <td class="px-3 py-3 tabular">${usd(r.retail)}</td>
+      <td class="px-3 py-3 tabular">${pct(r.dtc)}</td>
+      <td class="px-3 py-3 tabular">${pct(r.wholesale)}</td>
+      <td class="px-3 py-3 tabular">${r.totalLead}d</td>
+      <td class="px-3 py-3">
+        <div class="flex items-center gap-2 min-w-[110px]">
+          <div class="h-1.5 flex-1 rounded-full bg-elevated overflow-hidden">
+            <div class="h-full bg-accent" style="width:${Math.round(r.score*100)}%"></div>
+          </div>
+          <span class="text-xs tabular w-8 text-right">${Math.round(r.score*100)}</span>
+        </div>
+      </td>
+    </tr>`).join("");
+  document.getElementById("results-table").innerHTML = `<table class="w-full text-sm">${head}<tbody>${body}</tbody></table>`;
+}
+
+function aiRecommend() {
+  const sim = runSim({
+    category: state.category, weight: state.weight, fob: state.fob,
+    qty: state.qty, dest: state.dest, markup: state.markup, countries: state.countries,
+  });
+  const top = sim.results.slice(0,2);
+  const best = top[0];
+  const summary = `For your ${state.qty}-unit ${state.category.replace("-"," ")} run shipping to ${state.dest}, ${best.name} comes out ahead on a blend of cost, lead time and margin.`;
+  const picks = top.map(r => ({
+    code: r.code,
+    reason: `${r.notes ? r.notes+" " : ""}Landed at ${usd(r.landed)}, ${r.totalLead} days end-to-end, ${Math.round(r.dtc*100)}% DTC margin at ${state.markup}× retail${!r.moqOk ? `, MOQ ${r.moq} above your run` : ""}.`,
+  }));
+  document.getElementById("ai-summary").textContent = summary;
+  document.getElementById("ai-picks").innerHTML = picks.map(p => `
+    <li class="flex items-start gap-2">
+      <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs bg-accent/10 text-accent border border-accent/20">${p.code}</span>
+      <span class="text-muted">${p.reason}</span>
+    </li>`).join("");
+  document.getElementById("ai-card").classList.remove("hidden");
+}
+
+function renderReference() {
+  const head = `<thead><tr class="border-b border-border bg-elevated/40 text-left text-xs uppercase tracking-wide text-muted">
+    <th class="px-4 py-3 font-medium">Country</th>
+    <th class="px-4 py-3 font-medium">Region</th>
+    <th class="px-4 py-3 font-medium">MOQ</th>
+    <th class="px-4 py-3 font-medium">Prod days</th>
+    <th class="px-4 py-3 font-medium">Ship EU</th>
+    <th class="px-4 py-3 font-medium">Ship US</th>
+    <th class="px-4 py-3 font-medium">Duty EU</th>
+    <th class="px-4 py-3 font-medium">Duty US</th>
+    <th class="px-4 py-3 font-medium">VAT EU</th>
+    <th class="px-4 py-3 font-medium">Index</th>
+  </tr></thead>`;
+  const body = COUNTRY_CODES.map(code => {
+    const c = COUNTRIES[code];
+    return `<tr class="border-b last:border-0 border-border">
+      <td class="px-4 py-3"><span class="font-medium">${c.name}</span> <span class="ml-1 font-mono text-xs text-subtle">${c.code}</span></td>
+      <td class="px-4 py-3 text-muted">${c.region}</td>
+      <td class="px-4 py-3 tabular">${c.avg_moq}</td>
+      <td class="px-4 py-3 tabular">${c.prod}d</td>
+      <td class="px-4 py-3 tabular">${c.ship_eu}d</td>
+      <td class="px-4 py-3 tabular">${c.ship_us}d</td>
+      <td class="px-4 py-3 tabular">${pct(c.duty_eu)}</td>
+      <td class="px-4 py-3 tabular">${pct(c.duty_us)}</td>
+      <td class="px-4 py-3 tabular">${pct(c.vat_eu)}</td>
+      <td class="px-4 py-3 tabular">${c.idx.toFixed(2)}×</td>
+    </tr>`;
+  }).join("");
+  document.getElementById("ref-table").innerHTML = `<table class="w-full text-sm">${head}<tbody>${body}</tbody></table>`;
+}
+
+function renderPricing() {
+  const PLANS = [
+    { name:"Free", price:"€0", per:"forever", blurb:"For your first 5 simulations.", feats:["5 simulations / month","3 saved projects","1 seat","6 launch countries"], hi:false },
+    { name:"Starter", price:"€29", per:"/ month", blurb:"For founders shipping their first season.", feats:["50 simulations / month","25 saved projects","2 seats","AI sourcing copilot"], hi:true },
+    { name:"Pro", price:"€79", per:"/ month", blurb:"Active sourcing pipelines.", feats:["Unlimited simulations","Unlimited projects","5 seats","CSV / PDF export","API access"], hi:false },
+    { name:"Agency", price:"€249", per:"/ mo + €15 / seat", blurb:"Sourcing agencies & consultants.", feats:["Everything in Pro","White-label PDF","Custom country dataset","Priority support"], hi:false },
+  ];
+  document.getElementById("pricing-grid").innerHTML = PLANS.map(p => `
+    <div class="relative rounded-2xl border ${p.hi ? "border-accent/50 glow" : "border-border"} bg-surface p-6 flex flex-col">
+      ${p.hi ? '<div class="absolute -top-3 left-6 rounded-full border border-accent/30 bg-accent/10 text-accent text-xs px-2 py-0.5">Most popular</div>' : ""}
+      <div class="text-sm font-medium">${p.name}</div>
+      <div class="mt-3 flex items-baseline gap-1">
+        <span class="text-3xl font-semibold tracking-tight">${p.price}</span>
+        <span class="text-muted text-sm">${p.per}</span>
+      </div>
+      <p class="mt-1 text-sm text-muted">${p.blurb}</p>
+      <ul class="mt-4 space-y-2 text-sm flex-1">
+        ${p.feats.map(f => `<li class="flex items-start gap-2"><span class="text-success mt-0.5">✓</span>${f}</li>`).join("")}
+      </ul>
+      <button class="mt-6 h-10 rounded-lg ${p.hi ? "bg-accent text-accent-fg" : "border border-border bg-surface"} text-sm font-medium hover:opacity-90">
+        ${p.name === "Agency" ? "Talk to us" : "Start"}
+      </button>
+    </div>`).join("");
+}
+
+function toggleTheme() {
+  document.documentElement.classList.toggle("dark");
+}
+
+init();
+</script>
+</body>
+</html>
